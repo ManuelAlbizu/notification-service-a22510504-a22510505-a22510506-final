@@ -1,28 +1,81 @@
 services:
   notification_db:
-    image: postgres:17
+    image: postgres:15.0
     restart: always
-    environment:
-      POSTGRES_DB: notification_db
-      POSTGRES_USER: notification_user
-      POSTGRES_PASSWORD: notification_pass
-    ports:
-      - "5435:5432"
+    env_file: ".env"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     networks:
       - restaurant-network
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+    networks:
+      - restaurant-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - restaurant-network
+
+
+  flyway:
+    image: flyway/flyway:11.12
+    depends_on:
+      notification_db:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/flyway/sql
+    command: >
+      -url=jdbc:postgresql://notification_db:5432/$POSTGRES_DB
+      -user=$POSTGRES_USER
+      -password=$POSTGRES_PASSWORD
+      migrate
+    env_file: ".env"
+    networks:
+      - restaurant-network
+
 
   notification-service:
     build:
       context: .
       dockerfile: Dockerfile
     depends_on:
-      - notification_db
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://notification_db:5432/notification_db
+      notification_db:
+        condition: service_healthy
+    env_file: ".env"
     ports:
-      - "8083:8083"
+      - "8082:8082"
+    volumes:
+      - ./src:/app/src
+      - ~/.m2:/root/.m2
     networks:
       - restaurant-network
+
+
+
+volumes:
+  db_data:
+  pgadmin_data:
 
 networks:
   restaurant-network:

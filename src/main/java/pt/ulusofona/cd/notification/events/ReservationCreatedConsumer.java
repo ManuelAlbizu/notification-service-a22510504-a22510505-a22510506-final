@@ -23,7 +23,10 @@ public class ReservationCreatedConsumer {
         this.idempotency = idempotency;
     }
 
-    @KafkaListener(topics = "reservation.created")
+    @KafkaListener(
+            topics = "reservation-created-events",
+            groupId = "notification-service-group"
+    )
     public void consume(ReservationEventMessage event) {
 
         if (idempotency.alreadyProcessed(event.traceId, event.eventType)) {

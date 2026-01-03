@@ -1,14 +1,32 @@
 server:
-  port: ${PORT}
+  port: ${PORT:8083}
 
 spring:
+  flyway:
+    enabled: false
+
   application:
-    name: ${APPLICATION_NAME}
+    name: ${APPLICATION_NAME:notification-service}
+
+  kafka:
+    producer:
+      bootstrap-servers: kafka:9092
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+    consumer:
+      bootstrap-servers: kafka:9092
+      group-id: notification-service-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
+
 
   datasource:
-    url: jdbc:postgresql://${POSTGRES_DB}:5432/${POSTGRES_DB}
-    username: ${POSTGRES_USER}
-    password: ${POSTGRES_PASSWORD}
+    url: jdbc:postgresql://notification_db:5432/${POSTGRES_DB:notification_db}
+    username: ${POSTGRES_USER:notification_user}
+    password: ${POSTGRES_PASSWORD:notification_pass}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -17,11 +35,9 @@ spring:
       hibernate:
         format_sql: true
 
-  kafka:
-    producer:
-      bootstrap-servers: kafka-main-kafka-1:9092
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+
+
 
 
 reservation:
@@ -53,16 +69,18 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: "*"
   endpoint:
     health:
       show-details: always
+
 
 springdoc:
   api-docs:
     path: /api-docs
   swagger-ui:
     path: /swagger-ui.html
+
 
 
 
